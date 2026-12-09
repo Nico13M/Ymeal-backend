@@ -35,8 +35,11 @@ class RecipeService
 
             // ============= CATÉGORISATION =============
             'difficulty' => $recipe->getDifficulty(), // easy, medium, hard
+            'is_public' => $recipe->isPublic(),
+            'is_draft' => $recipe->isDraft(),
             'dish_type' => $recipe->getDishType(), // pasta, salad, etc.
             'is_public' => $recipe->isPublic(), // Visibilité publique
+            'is_draft' => $recipe->isDraft(), // Statut brouillon
 
             // ============= ÉTAPES DE PRÉPARATION =============
             'steps' => $recipe->getSteps() ?? [], // Étapes de préparation

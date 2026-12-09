@@ -20,7 +20,7 @@ class Rating
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     private User $user;
 
-    #[ORM\ManyToOne(targetEntity: Recipe::class, inversedBy: 'ratings')]
+    #[ORM\ManyToOne(targetEntity: Recipe::class)]
     #[ORM\JoinColumn(name: 'recipe_id', nullable: false, onDelete: 'CASCADE')]
     private Recipe $recipe;
 

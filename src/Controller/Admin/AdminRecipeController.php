@@ -150,7 +150,20 @@ class AdminRecipeController extends AbstractController
         }
 
         // VALIDATION des champs obligatoires
+
+    $isDraft = $data['is_draft'] ?? false;
+
+    if (!is_bool($isDraft)) {
+        return $this->json([
+            'success' => false,
+            'error' => "Le champ 'is_draft' doit être un booléen"
+        ], 400);
+    }
+
+    // Une recette normale conserve ses champs obligatoires.
+    if (!$isDraft) {
         $required = ['name', 'description', 'servings', 'is_public'];
+
         foreach ($required as $field) {
             if (!isset($data[$field])) {
                 return $this->json([
@@ -159,29 +172,58 @@ class AdminRecipeController extends AbstractController
                 ], 400);
             }
         }
+    }
 
-        if (!is_string($data['name']) || trim($data['name']) === '' || mb_strlen($data['name']) > 255) {
-            return $this->json(['success' => false, 'error' => "Le champ 'name' est invalide (255 caractères max)"], 400);
-        }
-        if (!is_string($data['description'])) {
-            return $this->json(['success' => false, 'error' => "Le champ 'description' est invalide"], 400);
-        }
-        if (isset($data['image']) && !$this->isValidImageUrl($data['image'])) {
-            return $this->json(['success' => false, 'error' => "Le champ 'image' doit être une URL http(s)"], 400);
-        }
+    // Un brouillon peut être enregistré sans nom ni description.
+    // Les valeurs par défaut respectent les contraintes de la base.
+    $name = $data['name'] ?? '';
+    $description = $data['description'] ?? '';
+    $servings = $data['servings'] ?? 1;
+
+    if (!is_string($name) || mb_strlen($name) > 255 || (!$isDraft && trim($name) === '')) {
+        return $this->json([
+            'success' => false,
+            'error' => "Le champ 'name' est invalide"
+        ], 400);
+    }
+
+    if (!is_string($description)) {
+        return $this->json([
+            'success' => false,
+            'error' => "Le champ 'description' est invalide"
+        ], 400);
+    }
+
+
+    if (!is_numeric($servings) || (int) $servings < 1) {
+        return $this->json([
+            'success' => false,
+            'error' => "Le nombre de portions est invalide"
+        ], 400);
+    }
+
+    if (isset($data['image']) && !$this->isValidImageUrl($data['image'])) {
+        return $this->json([
+            'success' => false,
+            'error' => "Le champ 'image' doit être une URL http(s)"
+        ], 400);
+    }
+
 
         try {
             // Créer la recette
             $recipe = new Recipe();
-            $recipe->setName($data['name']);
-            $recipe->setDescription($data['description']);
-            $recipe->setServings((int) $data['servings']);
-            $recipe->setIsPublic((bool) $data['is_public']);
+            $recipe->setName($name);
+            $recipe->setDescription($description);
+            $recipe->setServings((int) $servings);
+            $recipe->setIsDraft($isDraft);
+            $recipe->setIsPublic($isDraft ? false : (bool) $data['is_public']);
             $recipe->setUser($user);
+                
 
             // Gedmo Sluggable et Timestampable ne se déclenchent pas sur Scalingo
             // Le slug est toujours généré côté serveur : un client ne peut pas imposer ni "squatter" un slug
-            $recipe->setSlug($this->buildSlug($data['name']));
+            $recipe->setSlug($this->buildSlug($name !== '' ? $name : 'brouillon'));
             $recipe->setCreatedAt(new \DateTime());
             $recipe->setUpdatedAt(new \DateTime());
 
@@ -475,8 +517,25 @@ class AdminRecipeController extends AbstractController
         if (isset($data['image']) && !$this->isValidImageUrl($data['image'])) {
             return $this->json(['error' => "Le champ 'image' doit être une URL http(s)"], 400);
         }
-        if (isset($data['name']) && (!is_string($data['name']) || trim($data['name']) === '' || mb_strlen($data['name']) > 255)) {
-            return $this->json(['error' => "Le champ 'name' est invalide (255 caractères max)"], 400);
+
+        $isDraft = $data['is_draft'] ?? $recipe->isDraft();
+
+        if (!is_bool($isDraft)) {
+            return $this->json([
+                'error' => "Le champ 'is_draft' doit être un booléen"
+            ], 400);
+        }
+
+        $name = $data['name'] ?? $recipe->getName();
+
+        if (
+            !is_string($name) ||
+            mb_strlen($name) > 255 ||
+            (!$isDraft && trim($name) === '')
+        ) {
+            return $this->json([
+                'error' => "Le champ 'name' est invalide"
+            ], 400);
         }
 
         // Mettre à jour les champs fournis
@@ -488,7 +547,16 @@ class AdminRecipeController extends AbstractController
         if (isset($data['difficulty'])) $recipe->setDifficulty($data['difficulty']);
         if (isset($data['dish_type'])) $recipe->setDishType($data['dish_type']);
         if (isset($data['image'])) $recipe->setImage($data['image']);
-        if (isset($data['is_public'])) $recipe->setIsPublic((bool) $data['is_public']);
+        
+        $recipe->setIsDraft($isDraft);
+
+        // Un brouillon ne peut jamais être public.
+        if ($isDraft) {
+            $recipe->setIsPublic(false);
+        } elseif (array_key_exists('is_public', $data)) {
+            $recipe->setIsPublic((bool) $data['is_public']);
+        }
+
         if (isset($data['steps']) && is_array($data['steps'])) $recipe->setSteps($data['steps']);
 
         // Modifier les régimes

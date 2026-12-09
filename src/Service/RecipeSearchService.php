@@ -45,9 +45,15 @@ class RecipeSearchService
                ->setParameter('blacklistIds', $blacklistIds);
         }
 
-        $recipes = $qb->andWhere('r.is_public = true')
-                     ->getQuery()
-                     ->getResult();
+        // $recipes = $qb->andWhere('r.is_public = true')
+        //              ->getQuery()
+        //              ->getResult();
+
+        $recipes = $qb
+        ->andWhere('r.is_public = true')
+        ->andWhere('r.isDraft = false')
+        ->getQuery()
+        ->getResult();
 
         // Sérialiser les recettes
         $serializedRecipes = array_map(

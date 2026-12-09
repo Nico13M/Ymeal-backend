@@ -18,7 +18,7 @@ class FrigoIngredient
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Frigo $frigo = null;
 
-    #[ORM\ManyToOne(targetEntity: Ingredient::class)]
+    #[ORM\ManyToOne(targetEntity: Ingredient::class, inversedBy: 'frigoIngredients')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Ingredient $ingredient = null;
 

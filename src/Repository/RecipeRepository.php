@@ -39,6 +39,7 @@ class RecipeRepository extends ServiceEntityRepository
             ->leftJoin('r.recipeIngredients', 'ri')
             ->leftJoin('r.diets_has_recipe', 'd')
             ->where('r.is_public = :isPublic')
+            ->andWhere('r.isDraft = false')
             ->setParameter('isPublic', true);
 
         // Exclure les recettes qui ont des ingrédients dans la blacklist
@@ -95,15 +96,29 @@ class RecipeRepository extends ServiceEntityRepository
      *
      * @return Recipe[]
      */
-    public function findVisibleTo(User $viewer): array
-    {
-        return $this->createQueryBuilder('r')
-            ->andWhere('r.is_public = true OR r.user = :viewer')
-            ->setParameter('viewer', $viewer)
-            ->orderBy('r.id', 'ASC')
-            ->getQuery()
-            ->getResult();
-    }
+    // public function findVisibleTo(User $viewer): array
+    // {
+    //     return $this->createQueryBuilder('r')
+    //         ->andWhere('r.is_public = true OR r.user = :viewer')
+    //         ->setParameter('viewer', $viewer)
+    //         ->orderBy('r.id', 'ASC')
+    //         ->getQuery()
+    //         ->getResult();
+    // }
+
+
+
+public function findVisibleTo(User $viewer): array
+{
+    return $this->createQueryBuilder('r')
+        ->andWhere('(r.is_public = true AND r.isDraft = false) OR r.user = :viewer')
+        ->setParameter('viewer', $viewer)
+        ->orderBy('r.id', 'ASC')
+        ->getQuery()
+        ->getResult();
+}
+
+
 
     /**
      * Nombre de recettes visibles par $viewer, avec filtres optionnels.
@@ -114,7 +129,7 @@ class RecipeRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('r')
             ->select('COUNT(r.id)')
-            ->andWhere('r.is_public = true OR r.user = :viewer')
+            ->andWhere('(r.is_public = true AND r.isDraft = false) OR r.user = :viewer')
             ->setParameter('viewer', $viewer);
 
         if (array_key_exists('is_public', $filters)) {
@@ -160,6 +175,7 @@ class RecipeRepository extends ServiceEntityRepository
             ->select('r.id AS id')
             ->leftJoin(Rating::class, 'rating', 'WITH', 'rating.recipe = r')
             ->where('r.is_public = true')
+            ->andWhere('r.isDraft = false')
             ->groupBy('r.id')
             ->addSelect('SUM(CASE WHEN rating.createdAt >= :since THEN 1 ELSE 0 END) AS recentRatingCount')
             ->addSelect('COALESCE(AVG(rating.rating), 0) AS averageRating')
